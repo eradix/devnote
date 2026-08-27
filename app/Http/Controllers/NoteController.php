@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Http\Response;
 use Illuminate\View\View;
 
 class NoteController extends Controller
@@ -56,7 +57,7 @@ class NoteController extends Controller
         return implode('', $segments);
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): View|Response
     {
         $search = trim((string) $request->query('q', ''));
         $tagSlug = trim((string) $request->query('tag', ''));
@@ -71,10 +72,18 @@ class NoteController extends Controller
             // search box is a syntax error rather than a search term. Quoting every
             // word turns the input back into plain literal terms, ANDed together.
             $terms = preg_split('/\s+/', $search, -1, PREG_SPLIT_NO_EMPTY);
-            $escaped = array_map(
-                fn (string $term) => '"'.str_replace('"', '""', $term).'"',
-                $terms
-            );
+            $lastIndex = count($terms) - 1;
+
+            $escaped = [];
+            foreach ($terms as $index => $term) {
+                $quoted = '"'.str_replace('"', '""', $term).'"';
+
+                // The word being typed is matched as a prefix, so "prox" already finds
+                // "proxy_pass". Without this, live search shows "Nothing matched" on
+                // every keystroke until the word happens to be complete. Only the last
+                // term gets it: earlier words are finished and should match exactly.
+                $escaped[] = $index === $lastIndex ? $quoted.'*' : $quoted;
+            }
 
             $notes->join('notes_fts', 'notes_fts.rowid', '=', 'notes.id')
                 ->whereRaw('notes_fts MATCH ?', [implode(' ', $escaped)])
@@ -87,8 +96,19 @@ class NoteController extends Controller
             $notes->whereHas('tags', fn ($query) => $query->where('tags.slug', $tagSlug));
         }
 
+        $results = $notes->with('tags')->paginate(20)->withQueryString();
+
+        // Live search asks for just the list fragment and swaps it in, so the rest of
+        // the page -- header, tag chips, sidebar -- is not re-rendered or re-sent.
+        if ($request->boolean('partial')) {
+            return response()->view('notes._list', [
+                'notes' => $results,
+                'search' => $search,
+            ]);
+        }
+
         return view('notes.index', [
-            'notes' => $notes->with('tags')->paginate(20)->withQueryString(),
+            'notes' => $results,
             'search' => $search,
             'tagSlug' => $tagSlug,
             'tags' => Tag::where('user_id', $request->user()->id)->orderBy('name')->get(),

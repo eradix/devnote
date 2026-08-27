@@ -67,6 +67,12 @@ Vite · league/commonmark · barryvdh/laravel-dompdf 3.1 · Pest 5 · highlight.
 - **Search input must be escaped for FTS5** — each word is wrapped in double quotes in
   `NoteController@index`. Without it a stray `"`, `*` or `NEAR(` from the search box is a
   SQL syntax error, not a search.
+- **The last search term gets a `*` prefix operator**, so live search finds something
+  while you are still typing the word. Earlier terms stay exact. Remove it and typing
+  "prox" reports "Nothing matched" until the word happens to be complete.
+- **`?partial=1` on the notes index returns just the list fragment** (`notes/_list`), which
+  is what live search swaps in. Anything you add *outside* that partial will not update as
+  the user types.
 
 ### Uploads
 
@@ -122,7 +128,7 @@ Vite · league/commonmark · barryvdh/laravel-dompdf 3.1 · Pest 5 · highlight.
 ```sh
 php artisan serve --port=8010   # port 8000 is usually occupied on this machine
 npm run dev                     # Vite watch;  npm run build for a one-off
-php artisan test                # 75 Pest tests
+php artisan test                # 85 Pest tests
 php artisan migrate:fresh       # rebuilds the FTS table and triggers too
 ./vendor/bin/pint               # format
 ```

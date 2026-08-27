@@ -423,3 +423,19 @@ mark {
     .sidebar-collapsed .side-head { @apply flex-col gap-3 px-0; }
     .sidebar-collapsed .side-chevron { @apply rotate-180; }
 }
+
+/* Live search: a small spinner inside the right edge of the search box. */
+.search-spinner {
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    @apply pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full;
+    animation: search-spin 0.6s linear infinite;
+}
+
+@keyframes search-spin {
+    to { transform: translateY(-50%) rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .search-spinner { animation-duration: 2s; }
+}

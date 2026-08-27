@@ -74,7 +74,7 @@ of `npm run build`.
 ```sh
 php artisan serve          # the app
 npm run dev                # Vite in watch mode  (npm run build for a one-off)
-php artisan test           # 75 Pest tests
+php artisan test           # 85 Pest tests
 php artisan migrate:fresh  # rebuild the schema, FTS table and triggers included
 ./vendor/bin/pint          # format
 ```
