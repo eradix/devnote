@@ -327,3 +327,57 @@ mark {
     border-color: var(--accent);
     background-color: var(--accent-soft);
 }
+
+/* ---------------------------------------------------------------------------
+   Sidebar
+   --------------------------------------------------------------------------- */
+
+.sidebar {
+    background-color: var(--surface);
+    border-right: 1px solid var(--border);
+    @apply fixed inset-y-0 left-0 z-40 w-60 flex-col overflow-y-auto px-3 py-5;
+}
+
+.side-link {
+    color: var(--text-muted);
+    @apply flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition;
+}
+
+.side-link:hover {
+    background-color: var(--accent-soft);
+    color: var(--accent);
+}
+
+.side-link.is-active {
+    background-color: var(--accent-soft);
+    color: var(--accent);
+    @apply font-medium;
+}
+
+/* A left edge marker, so the active item still reads as active for anyone who cannot
+   distinguish the accent tint from the surface behind it. */
+.side-link.is-active {
+    box-shadow: inset 2px 0 0 0 var(--accent);
+}
+
+.side-footer {
+    border-top: 1px solid var(--border);
+    @apply mt-4 flex flex-col gap-1 pt-4;
+}
+
+.side-close {
+    color: var(--text-muted);
+    @apply absolute right-3 top-3 rounded p-1.5 transition lg:hidden;
+}
+.side-close:hover { background-color: var(--accent-soft); color: var(--accent); }
+
+/* --- mobile drawer --- */
+
+.drawer-scrim {
+    background-color: rgb(0 0 0 / 0.5);
+    @apply fixed inset-0 z-30;
+}
+
+.drawer-panel {
+    @apply flex lg:hidden;
+}

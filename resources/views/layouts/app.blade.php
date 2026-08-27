@@ -24,73 +24,69 @@
 <body class="h-full antialiased">
 
 @auth
-    <header class="surface-bar border-b">
-        <div class="mx-auto flex max-w-6xl items-center gap-6 px-4 py-3">
+    {{-- Desktop rail: always visible from lg up. --}}
+    <aside class="sidebar hidden lg:flex">
+        @include('partials.sidebar')
+    </aside>
+
+    {{-- Mobile drawer: the same nav, slid in over the page. --}}
+    <div data-drawer hidden>
+        <div class="drawer-scrim" data-drawer-close></div>
+        <aside class="sidebar drawer-panel">
+            <button type="button" data-drawer-close
+                    class="side-close" aria-label="Close menu">
+                <x-icon name="close" />
+            </button>
+            @include('partials.sidebar')
+        </aside>
+    </div>
+
+    <div class="lg:pl-60">
+        {{-- Mobile top bar, with the hamburger. --}}
+        <header class="surface-bar flex items-center gap-3 border-b px-4 py-3 lg:hidden">
+            <button type="button" data-drawer-open class="md-btn" aria-label="Open menu">
+                <x-icon name="menu" />
+            </button>
             <a href="{{ route('notes.index') }}" class="brand">dev<span>notes</span></a>
+        </header>
 
-            <nav class="flex items-center gap-4 text-sm">
-                <a href="{{ route('notes.create') }}" class="nav-link">New</a>
-                <a href="{{ route('import.create') }}" class="nav-link">Import</a>
-                <a href="{{ route('tags.index') }}" class="nav-link">Tags</a>
-                <a href="{{ route('export.all') }}" class="nav-link">Export all</a>
-            </nav>
-
-            <div class="ml-auto flex items-center gap-4">
-                <button type="button" data-theme-toggle class="md-btn" title="Toggle dark mode">
-                    <span data-theme-icon-light hidden>☀</span>
-                    <span data-theme-icon-dark hidden>☾</span>
-                </button>
-
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <button class="btn-quiet">Log out</button>
-                </form>
-            </div>
-        </div>
-    </header>
+        <main class="mx-auto max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
+            @include('partials.flash')
+            @yield('content')
+        </main>
+    </div>
 @endauth
 
-<main class="mx-auto max-w-6xl px-4 py-8">
-    @if (session('status'))
-        <div class="alert-ok mb-6">{{ session('status') }}</div>
-    @endif
-
-    @if ($errors->any())
-        <div class="alert-error mb-6">
-            <ul class="list-inside list-disc space-y-1">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
-
-    @yield('content')
-</main>
+@guest
+    <main class="mx-auto max-w-5xl px-4 py-8">
+        @include('partials.flash')
+        @yield('content')
+    </main>
+@endguest
 
 <script>
     document.addEventListener('DOMContentLoaded', () => {
         hljs.highlightAll();
 
-        const toggle = document.querySelector('[data-theme-toggle]');
-        if (!toggle) return;
-
-        const light = toggle.querySelector('[data-theme-icon-light]');
-        const dark = toggle.querySelector('[data-theme-icon-dark]');
+        // --- theme -------------------------------------------------------------
+        const toggles = document.querySelectorAll('[data-theme-toggle]');
 
         // Show the icon for the theme you would switch *to*, which is the convention
         // people already read without thinking about it.
         const paint = () => {
             const isDark = document.documentElement.classList.contains('dark');
-            light.hidden = !isDark;
-            dark.hidden = isDark;
+            document.querySelectorAll('[data-theme-icon-light]').forEach((el) => el.hidden = !isDark);
+            document.querySelectorAll('[data-theme-icon-dark]').forEach((el) => el.hidden = isDark);
+            document.querySelectorAll('[data-theme-label]').forEach((el) => {
+                el.textContent = isDark ? 'Light mode' : 'Dark mode';
+            });
         };
 
-        toggle.addEventListener('click', () => {
+        toggles.forEach((toggle) => toggle.addEventListener('click', () => {
             const isDark = document.documentElement.classList.toggle('dark');
             localStorage.setItem('theme', isDark ? 'dark' : 'light');
             paint();
-        });
+        }));
 
         // Keep following the system while the user has not made an explicit choice.
         window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', (event) => {
@@ -100,6 +96,17 @@
         });
 
         paint();
+
+        // --- mobile drawer -----------------------------------------------------
+        const drawer = document.querySelector('[data-drawer]');
+        if (!drawer) return;
+
+        const open = () => { drawer.hidden = false; document.body.style.overflow = 'hidden'; };
+        const close = () => { drawer.hidden = true; document.body.style.overflow = ''; };
+
+        document.querySelector('[data-drawer-open]')?.addEventListener('click', open);
+        drawer.querySelectorAll('[data-drawer-close]').forEach((el) => el.addEventListener('click', close));
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
     });
 </script>
 @stack('scripts')
