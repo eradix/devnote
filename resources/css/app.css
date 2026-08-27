@@ -1,0 +1,329 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/typography';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+/* Dark mode is driven by a class on <html>, not by prefers-color-scheme alone, so the
+   header toggle can override the system setting. The inline script in the layout sets
+   that class before first paint. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+}
+
+/* ---------------------------------------------------------------------------
+   Palette. Every colour in the app comes from these tokens -- change them here
+   and the whole interface follows, in both themes.
+   --------------------------------------------------------------------------- */
+
+:root {
+    --bg: #f3f4f5;
+    --surface: #ffffff;
+    --surface-2: #f7f8f9;
+    --border: #dcdfe2;
+    --border-strong: #c3c8cd;
+    --text: #16191b;
+    --text-muted: #5b6369;
+
+    /* Neon green is unreadable on white, so light mode uses a deepened version of the
+       same hue for anything text-sized and keeps the glow for fills. */
+    --accent: #00a855;
+    --accent-strong: #00914a;
+    --accent-contrast: #ffffff;
+    --accent-soft: rgba(0, 168, 85, 0.12);
+
+    --danger: #d1344b;
+    --danger-soft: rgba(209, 52, 75, 0.1);
+    --warn: #b26a00;
+
+    --code-bg: #16191b;
+    --code-text: #e8edf0;
+}
+
+.dark {
+    --bg: #0d0f10;
+    --surface: #16191b;
+    --surface-2: #1d2124;
+    --border: #2a2f33;
+    --border-strong: #3a4147;
+    --text: #e8edf0;
+    --text-muted: #949da5;
+
+    --accent: #2bff88;
+    --accent-strong: #5cffa3;
+    --accent-contrast: #06210f;
+    --accent-soft: rgba(43, 255, 136, 0.14);
+
+    --danger: #ff6b7f;
+    --danger-soft: rgba(255, 107, 127, 0.12);
+    --warn: #ffbf47;
+
+    --code-bg: #06080a;
+    --code-text: #e8edf0;
+}
+
+html { color-scheme: light; }
+.dark { color-scheme: dark; }
+
+body {
+    background-color: var(--bg);
+    color: var(--text);
+}
+
+/* ---------------------------------------------------------------------------
+   Components
+   --------------------------------------------------------------------------- */
+
+.surface-bar {
+    background-color: var(--surface);
+    border-color: var(--border);
+}
+
+.card {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    @apply rounded-xl;
+}
+
+.card-hover:hover {
+    border-color: var(--accent);
+}
+
+.muted { color: var(--text-muted); }
+
+.nav-link {
+    color: var(--text-muted);
+    @apply transition-colors;
+}
+.nav-link:hover { color: var(--accent); }
+
+.brand {
+    color: var(--text);
+    @apply font-semibold tracking-tight;
+}
+.brand span { color: var(--accent); }
+
+.input {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    @apply rounded-lg px-3 py-2 text-sm outline-none transition;
+}
+.input::placeholder { color: var(--text-muted); }
+.input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.btn {
+    @apply inline-flex items-center justify-center rounded-lg px-3 py-2 text-sm font-medium transition;
+}
+
+.btn-primary {
+    background-color: var(--accent);
+    color: var(--accent-contrast);
+}
+.btn-primary:hover { background-color: var(--accent-strong); }
+
+.btn-ghost {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+}
+.btn-ghost:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.btn-quiet {
+    color: var(--text-muted);
+    @apply text-sm transition-colors;
+}
+.btn-quiet:hover { color: var(--accent); }
+
+.btn-danger {
+    color: var(--danger);
+    @apply text-sm transition-colors;
+}
+.btn-danger:hover { background-color: var(--danger-soft); @apply rounded px-2 py-1; }
+
+.chip {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    @apply rounded-full px-3 py-1 text-xs transition;
+}
+.chip:hover { border-color: var(--accent); color: var(--accent); }
+
+.chip-active {
+    background-color: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-contrast);
+}
+.chip-active:hover { color: var(--accent-contrast); }
+
+.tag-pill {
+    background-color: var(--accent-soft);
+    color: var(--accent);
+    @apply rounded px-1.5 py-0.5 text-xs;
+}
+
+.alert-ok {
+    background-color: var(--accent-soft);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    @apply rounded-lg px-4 py-3 text-sm;
+}
+
+.alert-error {
+    background-color: var(--danger-soft);
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    @apply rounded-lg px-4 py-3 text-sm;
+}
+
+.dashed-panel {
+    background-color: var(--surface);
+    border: 2px dashed var(--border-strong);
+    @apply rounded-xl transition;
+}
+.dashed-panel:hover { border-color: var(--accent); }
+
+.divider-v { background-color: var(--border); @apply mx-1 h-5 w-px; }
+
+.title-input {
+    background-color: transparent;
+    border: 1px solid transparent;
+    color: var(--text);
+    @apply rounded-lg px-2 py-1 text-2xl font-semibold tracking-tight outline-none transition;
+}
+.title-input:hover { border-color: var(--border); }
+.title-input:focus {
+    border-color: var(--accent);
+    background-color: var(--surface);
+}
+
+.editor-pane {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    @apply w-full resize-none rounded-b-xl p-4 font-mono text-sm leading-relaxed outline-none transition;
+}
+.editor-pane:focus { border-color: var(--accent); }
+
+/* ---------------------------------------------------------------------------
+   Markdown toolbar
+   --------------------------------------------------------------------------- */
+
+.markdown-toolbar {
+    background-color: var(--surface-2);
+    border: 1px solid var(--border);
+    border-bottom: 0;
+    @apply flex flex-wrap items-center gap-1 rounded-t-xl px-2 py-1.5;
+}
+
+.md-btn {
+    color: var(--text-muted);
+    @apply flex h-7 min-w-7 items-center justify-center rounded px-1.5 text-xs transition;
+}
+.md-btn:hover {
+    background-color: var(--accent-soft);
+    color: var(--accent);
+}
+
+.cheatsheet {
+    background-color: var(--surface-2);
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    color: var(--text-muted);
+    @apply px-4 py-3 text-xs;
+}
+.cheatsheet code { color: var(--accent); }
+
+/* ---------------------------------------------------------------------------
+   Rendered Markdown
+   --------------------------------------------------------------------------- */
+
+.prose {
+    color: var(--text);
+    --tw-prose-body: var(--text);
+    --tw-prose-headings: var(--text);
+    --tw-prose-bold: var(--text);
+    --tw-prose-links: var(--accent);
+    --tw-prose-quotes: var(--text-muted);
+    --tw-prose-quote-borders: var(--accent);
+    --tw-prose-bullets: var(--text-muted);
+    --tw-prose-counters: var(--text-muted);
+    --tw-prose-hr: var(--border);
+    --tw-prose-th-borders: var(--border);
+    --tw-prose-td-borders: var(--border);
+    --tw-prose-captions: var(--text-muted);
+}
+
+/* Code blocks stay dark in both themes -- highlight.js ships one stylesheet and a
+   dark block reads well on a light page, which is how most docs sites do it. */
+.prose pre {
+    background-color: var(--code-bg);
+    color: var(--code-text);
+    @apply rounded-lg p-4 overflow-x-auto;
+}
+
+.prose :not(pre) > code {
+    background-color: var(--accent-soft);
+    color: var(--accent);
+    @apply rounded px-1.5 py-0.5 text-[0.875em] font-normal;
+}
+
+.prose :not(pre) > code::before,
+.prose :not(pre) > code::after { content: ''; }
+
+.prose mark,
+mark {
+    background-color: var(--accent);
+    color: var(--accent-contrast);
+    @apply rounded px-1;
+}
+
+/* ---------------------------------------------------------------------------
+   Copy-to-clipboard controls injected by resources/js/code-copy.js. Kept as real
+   classes rather than utility strings in JS, so Tailwind can never purge them.
+   --------------------------------------------------------------------------- */
+
+[data-code-block] { @apply relative; }
+[data-code-block] pre { margin-top: 0; }
+[data-code-block][data-has-label] pre { padding-top: 1.75rem; }
+
+.code-lang-label {
+    color: var(--text-muted);
+    @apply pointer-events-none absolute left-3 top-2 font-mono text-[10px] uppercase tracking-wider;
+}
+
+.code-copy-btn {
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #e8edf0;
+    @apply absolute right-2 top-2 rounded px-2 py-1 text-[11px] opacity-0 transition;
+}
+.code-copy-btn:hover { background-color: rgba(255, 255, 255, 0.14); }
+
+[data-code-block]:hover .code-copy-btn,
+.code-copy-btn:focus,
+.code-copy-btn.is-pinned { opacity: 1; }
+
+.code-copy-btn.is-copied {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+/* Laravel's paginator ships Tailwind classes tuned for a light page. */
+.pagination-wrap .relative { color: var(--text-muted); }
+
+.save-error { color: var(--danger); }
+
+.dashed-panel.is-dragging {
+    border-color: var(--accent);
+    background-color: var(--accent-soft);
+}
