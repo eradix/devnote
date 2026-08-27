@@ -381,3 +381,45 @@ mark {
 .drawer-panel {
     @apply flex lg:hidden;
 }
+
+/* ---------------------------------------------------------------------------
+   Collapsible rail
+   --------------------------------------------------------------------------- */
+
+.side-head {
+    @apply mb-6 flex items-center justify-between gap-2 px-3;
+}
+
+.brand-mark { display: none; }
+
+.side-collapse {
+    color: var(--text-muted);
+    @apply shrink-0 rounded p-1.5 transition;
+}
+.side-collapse:hover { background-color: var(--accent-soft); color: var(--accent); }
+
+.side-chevron { @apply transition-transform; }
+
+.sidebar,
+.app-main {
+    @apply transition-[width,padding] duration-200;
+}
+
+/* Collapse only applies to the desktop rail. Below lg the nav is a slide-over drawer
+   that covers the page anyway, so shrinking it there would just make it unreadable. */
+@media (min-width: 1024px) {
+    .app-main { padding-left: 15rem; }
+
+    .sidebar-collapsed .sidebar { width: 4rem; }
+    .sidebar-collapsed .app-main { padding-left: 4rem; }
+
+    .sidebar-collapsed .side-label { display: none; }
+    .sidebar-collapsed .brand-full { display: none; }
+    .sidebar-collapsed .brand-mark { display: inline; }
+
+    /* Icons centre themselves once the labels are gone. */
+    .sidebar-collapsed .side-link { @apply justify-center px-0; }
+
+    .sidebar-collapsed .side-head { @apply flex-col gap-3 px-0; }
+    .sidebar-collapsed .side-chevron { @apply rotate-180; }
+}

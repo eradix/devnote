@@ -14,6 +14,13 @@
             const dark = stored ? stored === 'dark'
                 : window.matchMedia('(prefers-color-scheme: dark)').matches;
             document.documentElement.classList.toggle('dark', dark);
+
+            // Applied here too, so a collapsed rail does not paint wide and then snap
+            // narrow -- the content would visibly jump left on every page load.
+            document.documentElement.classList.toggle(
+                'sidebar-collapsed',
+                localStorage.getItem('sidebar') === 'collapsed'
+            );
         })();
     </script>
 
@@ -26,7 +33,7 @@
 @auth
     {{-- Desktop rail: always visible from lg up. --}}
     <aside class="sidebar hidden lg:flex">
-        @include('partials.sidebar')
+        @include('partials.sidebar', ['collapsible' => true])
     </aside>
 
     {{-- Mobile drawer: the same nav, slid in over the page. --}}
@@ -41,7 +48,7 @@
         </aside>
     </div>
 
-    <div class="lg:pl-60">
+    <div class="app-main">
         {{-- Mobile top bar, with the hamburger. --}}
         <header class="surface-bar flex items-center gap-3 border-b px-4 py-3 lg:hidden">
             <button type="button" data-drawer-open class="md-btn" aria-label="Open menu">
@@ -96,6 +103,23 @@
         });
 
         paint();
+
+        // --- collapsible rail --------------------------------------------------
+        document.querySelectorAll('[data-sidebar-toggle]').forEach((button) => {
+            button.addEventListener('click', () => {
+                const collapsed = document.documentElement.classList.toggle('sidebar-collapsed');
+                localStorage.setItem('sidebar', collapsed ? 'collapsed' : 'expanded');
+                button.setAttribute('aria-expanded', String(!collapsed));
+                button.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+                button.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+            });
+
+            // Reflect the state restored by the inline script above.
+            const collapsed = document.documentElement.classList.contains('sidebar-collapsed');
+            button.setAttribute('aria-expanded', String(!collapsed));
+            button.setAttribute('aria-label', collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+            button.title = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+        });
 
         // --- mobile drawer -----------------------------------------------------
         const drawer = document.querySelector('[data-drawer]');

@@ -12,6 +12,7 @@
         'sun' => '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/>',
         'moon' => '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
         'logout' => '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',
+        'collapse' => '<path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/>',
         'menu' => '<path d="M3 12h18"/><path d="M3 6h18"/><path d="M3 18h18"/>',
         'close' => '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
         default => '',
