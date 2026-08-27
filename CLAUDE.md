@@ -122,13 +122,19 @@ Vite · league/commonmark · barryvdh/laravel-dompdf 3.1 · Pest 5 · highlight.
   Move it later and the page visibly flashes white or jumps left on every load.
 - **Tailwind v4 compiles media queries to range syntax** — `@media (width>=1024px)`, not
   `min-width`. Matters when grepping the built CSS.
+- **Find-in-note unwraps its highlights surgically**, never by restoring a snapshot of
+  `innerHTML`. The copy buttons and language labels are injected into that same subtree
+  after load, and resetting `innerHTML` would silently delete them. It also calls
+  `normalize()` afterwards, or the next search cannot match across an old highlight
+  boundary. Both are covered by `tests/js/find-in-note.test.mjs`.
 
 ## Commands
 
 ```sh
 php artisan serve --port=8010   # port 8000 is usually occupied on this machine
 npm run dev                     # Vite watch;  npm run build for a one-off
-php artisan test                # 85 Pest tests
+php artisan test                # 85 Pest feature tests
+npm run test:js                 # 9 jsdom tests for the find-in-note DOM logic
 php artisan migrate:fresh       # rebuilds the FTS table and triggers too
 ./vendor/bin/pint               # format
 ```
@@ -142,3 +148,9 @@ Every area has a cross-user isolation test; keep that up.
 
 When fixing a bug, add the regression test in the matching file and say what the old
 behaviour was in a comment — several existing tests do this.
+
+Most front-end behaviour is left to manual checking, but `resources/js/find-in-note.js`
+manipulates the rendered note's DOM directly, which is easy to get subtly wrong and
+awkward to eyeball. Its two pure helpers are exported and tested under `tests/js/` with
+jsdom via `npm run test:js`. Follow that pattern only where the logic genuinely warrants
+it; this is not an invitation to unit-test the toolbar.

@@ -20,10 +20,23 @@
             @endif
         </div>
 
+        <button type="button" data-find-open class="btn btn-ghost" title="Find in this note  ( / )">
+            Find
+        </button>
         <a href="{{ route('notes.edit', $note) }}" class="btn btn-ghost">Edit</a>
     </div>
 
-    <article class="prose card max-w-none p-8">
+    {{-- Sticky so it stays reachable while you scroll a long note. --}}
+    <div data-find-bar hidden class="find-bar">
+        <input data-find-input type="search" placeholder="Find in this note…"
+               class="input flex-1" autocomplete="off" aria-label="Find in this note">
+        <span data-find-count class="muted shrink-0 text-xs tabular-nums" aria-live="polite"></span>
+        <button type="button" data-find-prev class="md-btn" title="Previous match (Shift+Enter)">↑</button>
+        <button type="button" data-find-next class="md-btn" title="Next match (Enter)">↓</button>
+        <button type="button" data-find-close class="md-btn" title="Close (Esc)">✕</button>
+    </div>
+
+    <article data-note-body class="prose card max-w-none p-8">
         {!! $note->body_html !!}
     </article>
 

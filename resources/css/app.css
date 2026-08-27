@@ -439,3 +439,29 @@ mark {
 @media (prefers-reduced-motion: reduce) {
     .search-spinner { animation-duration: 2s; }
 }
+
+/* ---------------------------------------------------------------------------
+   Find in note
+   --------------------------------------------------------------------------- */
+
+.find-bar {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    @apply sticky top-3 z-20 mb-3 flex items-center gap-2 rounded-xl p-2 shadow-lg;
+}
+
+/* Distinct from ==highlight==, which is the author's own emphasis and uses the accent.
+   A search hit is transient, so it gets a neutral wash instead. */
+.prose mark.find-hit,
+mark.find-hit {
+    background-color: color-mix(in srgb, var(--warn) 35%, transparent);
+    color: var(--text);
+    @apply rounded-sm px-0;
+}
+
+.prose mark.find-hit.is-current,
+mark.find-hit.is-current {
+    background-color: var(--warn);
+    color: #16191b;
+    box-shadow: 0 0 0 2px var(--warn);
+}

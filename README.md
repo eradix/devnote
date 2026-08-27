@@ -33,7 +33,8 @@ Laravel 13 · SQLite · Blade + vanilla JS · Tailwind v4
 
 **Finding things**
 
-- SQLite FTS5 full-text search over titles and bodies, ranked by relevance
+- Live search across all notes, updating as you type, with prefix matching
+- Find within a long note: press `/`, step through matches with Enter and Shift+Enter
 - Tags, with filtering, deletion, and one-click removal of unused tags
 - Pin notes to the top of the list
 
@@ -74,7 +75,8 @@ of `npm run build`.
 ```sh
 php artisan serve          # the app
 npm run dev                # Vite in watch mode  (npm run build for a one-off)
-php artisan test           # 85 Pest tests
+php artisan test           # 85 Pest feature tests
+npm run test:js            # 9 jsdom tests
 php artisan migrate:fresh  # rebuild the schema, FTS table and triggers included
 ./vendor/bin/pint          # format
 ```
