@@ -1,58 +1,99 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# devnotes
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A Markdown note-taking app built for how a web developer actually takes notes: code blocks
+treated as real content, full-text search that reaches into them, and — the part most note
+apps get wrong — notes that come **in** from `.md` files and go **out** as `.md` or PDF, so
+your archive is never trapped inside the app.
 
-## About Laravel
+Laravel 13 · SQLite · Blade + vanilla JS · Tailwind v4
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Features
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+**Writing**
 
-## Learning Laravel
+- Split-pane editor: raw Markdown on the left, rendered preview on the right
+- Autosave, debounced — no save button to remember, `Ctrl`/`Cmd`+`S` to force one
+- Formatting toolbar with 18 controls, and shortcuts for the ones you use constantly
+  (`Ctrl+B` bold, `Ctrl+I` italic, `Ctrl+E` code, `Ctrl+K` link, `Ctrl+1/2/3` headings)
+- Lists continue on Enter and renumber themselves; an empty item ends the list
+- `==highlight==` renders as a highlight — Markdown has no colour syntax, this is the
+  closest equivalent, and it is what Obsidian and Notion use
+- Syntax-highlighted code blocks with a language label and a copy button
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+**Getting notes in and out**
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- Import one or many `.md` / `.markdown` / `.txt` files at once, by picker or drag and drop
+- The first `# Heading` becomes the note title and is stripped from the body; without one,
+  the filename is used
+- Re-upload an edited file to **replace** a note in place — it keeps its link, tags and pin
+- Export a note as `.md` or PDF, or every note as a zip of Markdown files
+- Export → import round-trips losslessly
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+**Finding things**
 
-## Agentic Development
+- SQLite FTS5 full-text search over titles and bodies, ranked by relevance
+- Tags, with filtering, deletion, and one-click removal of unused tags
+- Pin notes to the top of the list
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+**Interface**
 
-```bash
-composer require laravel/boost --dev
+- Light and dark themes, following your system until you pick one
+- Collapsible icon sidebar; a slide-over drawer on small screens
 
-php artisan boost:install
+---
+
+## Requirements
+
+PHP 8.3+ with `pdo_sqlite`, `mbstring`, `gd`, `zip` and `fileinfo` · Composer 2 · Node 20+
+
+## Setup
+
+```sh
+composer install
+npm install
+
+cp .env.example .env
+php artisan key:generate
+
+touch database/database.sqlite
+php artisan migrate
+
+npm run build
+php artisan serve
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Then open http://127.0.0.1:8000 and register an account. There is no seeded user.
 
-## Contributing
+For development with hot reloading, run `npm run dev` alongside `php artisan serve` instead
+of `npm run build`.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Commands
 
-## Code of Conduct
+```sh
+php artisan serve          # the app
+npm run dev                # Vite in watch mode  (npm run build for a one-off)
+php artisan test           # 75 Pest tests
+php artisan migrate:fresh  # rebuild the schema, FTS table and triggers included
+./vendor/bin/pint          # format
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Your data
 
-## Security Vulnerabilities
+Everything lives in `database/database.sqlite` — one file. Back it up by copying it. It is
+git-ignored on purpose: it is your personal notes and a binary that changes on every save.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+If you ever want out, **Export all** gives you a zip of plain Markdown files with no
+app-specific syntax in them.
 
-## License
+## A note on the code
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+All logic is written inline in controllers — no Form Request classes, no Action or Service
+classes. That is a deliberate choice, not an oversight: this project is a vehicle for
+learning the Laravel request flow, so the whole `route → controller → model → view` path
+stays visible in one place, and the refactoring into those abstractions is the exercise.
+Comments marked `// --- seam:` flag the places where an extraction would naturally go.
+
+See `CLAUDE.md` for the conventions and the sharp edges, and `TODO.md` for what is not
+built yet.

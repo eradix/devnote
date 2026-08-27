@@ -1,8 +1,7 @@
-# devnotes
+# devnotes — working notes
 
-A Markdown note-taking app for a web developer. Notes are written in Markdown, can be
-**imported** from `.md` / `.txt` files, and **exported** back out as `.md`, PDF, or a zip
-of every note — so the archive is never trapped inside the app.
+A Markdown note app: write, import `.md`, search, tag, export to `.md`/PDF.
+See `README.md` for what it does and how to run it, `TODO.md` for what is not built.
 
 ## Architecture constraint — read this before writing any code
 
@@ -12,64 +11,128 @@ of every note — so the archive is never trapped inside the app.
 - Action / Service / Repository classes
 - Model query scopes for anything the controller could express directly
 
-This is not an oversight and should not be "cleaned up". The owner is learning the Laravel
+This is not an oversight and must not be "cleaned up". The owner is learning the Laravel
 request flow and wants the whole `route → controller → model → view` path visible in one
 place; **he** does the refactoring into Form Requests and Actions himself, as the exercise.
 
-Where a controller method grows long enough that extraction is the obvious next step, leave
-the code in place and mark the spot with a `// --- seam: ... ---` comment. There are
-several already, in `NoteController@update`, `NoteImportController@store` and
-`NoteExportController@all`.
+Where a method grows long enough that extraction is the obvious next step, leave the code
+in place and mark the spot with a `// --- seam: ... ---` comment. Several exist already in
+`NoteController@update`, `NoteImportController` and `NoteExportController`.
+
+Private helper methods *on the same controller* are fine — `NoteImportController::parseMarkdownFile()`
+and `NoteExportController::downloadNames()` are shared by two actions each. A separate class
+is not.
 
 ## Stack
 
-Laravel 13 · SQLite · Blade + vanilla JS (no Livewire, no starter kit) · Tailwind v4 via Vite ·
-league/commonmark · barryvdh/laravel-dompdf · Pest
+Laravel 13.29 · SQLite · Blade + vanilla JS (no Livewire, no starter kit) · Tailwind v4 via
+Vite · league/commonmark · barryvdh/laravel-dompdf 3.1 · Pest 5 · highlight.js from CDN
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `app/Http/Controllers/AuthController.php` | Hand-written login / register / logout |
-| `app/Http/Controllers/NoteController.php` | CRUD, FTS5 search, tag sync, Markdown preview |
-| `app/Http/Controllers/NoteImportController.php` | `.md` upload → parse → notes |
-| `app/Http/Controllers/NoteExportController.php` | `.md`, PDF, zip-all |
+| `app/Http/Controllers/AuthController.php` | Hand-written login / register / logout, with rate limiting |
+| `app/Http/Controllers/NoteController.php` | CRUD, FTS5 search, tag sync, Markdown rendering and preview |
+| `app/Http/Controllers/NoteImportController.php` | `.md` upload → parse → notes; replace-in-place |
+| `app/Http/Controllers/NoteExportController.php` | `.md`, PDF, zip-all, download filenames |
+| `app/Http/Controllers/TagController.php` | Tag list, delete, bulk-remove unused |
+| `resources/views/layouts/app.blade.php` | Shell: sidebar, theme + collapse scripts |
+| `resources/views/partials/sidebar.blade.php` | One nav, rendered twice (desktop rail, mobile drawer) |
+| `resources/views/components/icon.blade.php` | Inline SVG icons, `<x-icon name="tags" />` |
 | `resources/views/notes/edit.blade.php` | Split-pane editor + debounced autosave |
-| `resources/views/notes/pdf.blade.php` | dompdf-only view, plain CSS, no Tailwind |
+| `resources/views/notes/pdf.blade.php` | dompdf-only view: plain CSS, no Tailwind, no flex/grid |
+| `resources/js/markdown-editor.js` | Toolbar behaviour, keyboard shortcuts, list continuation |
+| `resources/js/code-copy.js` | Language labels and copy buttons on code blocks |
 | `database/migrations/*_create_notes_fts_table.php` | FTS5 virtual table + sync triggers |
 
 ## Things that will bite you
 
-- **Markdown is rendered server-side only.** `NoteController::MARKDOWN_OPTIONS` is the single
-  source of truth; the editor's preview pane calls `POST /notes/preview` rather than rendering
-  in the browser, so preview and stored HTML cannot drift. Keep it that way.
+### Rendering
+
+- **`NoteController::render()` is the only place Markdown becomes HTML.** Every path goes
+  through it — store, update, preview, import, replace. The editor's preview pane calls
+  `POST /notes/preview` rather than rendering in the browser, so preview and stored HTML
+  cannot drift. Keep it that way.
 - **`html_input => 'escape'`** is what stops a pasted `<script>` becoming real markup, since
   `body_html` is printed with `{!! !!}`. Do not relax it.
+- **`==highlight==` is applied after rendering**, and deliberately skips `<pre>` and `<code>`
+  regions so a note *about* `==` syntax still shows it literally. Tests cover this.
+
+### Search
+
 - **FTS5 sync is done by three SQL triggers**, not by Eloquent. The `AFTER DELETE` and
   `AFTER UPDATE` triggers must insert a `'delete'` command row before reinserting, or the
   index silently rots. See the migration's comments.
 - **Search input must be escaped for FTS5** — each word is wrapped in double quotes in
-  `NoteController@index`. Without it a stray `"` or `*` from the search box is a SQL error.
-- **`user_id` is not in `Tag`'s `#[Fillable]`**, so `Tag::firstOrCreate()` silently drops it
-  and the insert fails on NOT NULL. Assign it directly (`NoteController@update` does).
+  `NoteController@index`. Without it a stray `"`, `*` or `NEAR(` from the search box is a
+  SQL syntax error, not a search.
+
+### Uploads
+
+- **Validate with `extensions:`, never `mimes:`.** `mimes` sniffs the file's *contents*: a
+  `.md` note containing an HTML code block is detected as `text/html` and rejected. Content
+  sniffing is meaningless for Markdown, which is plain text quoting any other format. This
+  was a real bug; there are regression tests for HTML, XML and JSON inside `.md`.
+- Because validation trusts the filename, `parseMarkdownFile()` checks `mb_check_encoding`
+  before storing anything.
+- **PHP limits apply before Laravel sees the request**: `max_file_uploads` is 20 (hence the
+  `max:20` rule) and `post_max_size` is 8 MB — exceed the latter and PHP discards the whole
+  POST, which surfaces as "Page Expired", not a validation error.
+
+### Data and authorization
+
 - **Every controller method scopes by `auth()->id()`** and `abort_unless(...)`s on ownership.
   With no policies in the codebase, that scoping is the only thing separating users.
-- **Import validates with `mimes:` not `mimetypes:`** — browsers report `.md` as `text/plain`,
-  `text/markdown` or `application/octet-stream` depending on the OS.
-- **`notes/create` and `notes/preview` routes are declared before `notes/{note}`**, or the
-  wildcard swallows them and tries to resolve "create" as a ULID.
+- **`user_id` is not in `Tag`'s `#[Fillable]`**, so `Tag::firstOrCreate()` silently drops it
+  and the insert fails on NOT NULL. Assign it directly.
+- **`Str::slug()` returns an empty string** for a title with no ASCII letters, which once
+  produced downloads named `.md`. `NoteExportController::downloadNames()` always falls back
+  to `note` and sends an RFC 5987 UTF-8 name alongside.
+
+### Routing
+
+- **`notes/create` and `notes/preview` are declared before `notes/{note}`**, and
+  `tags/unused` before `tags/{tag}`, or the wildcards swallow them and try to resolve
+  "create" as a ULID.
+- Notes are addressed by **ULID**, via `Note::getRouteKeyName()`.
+
+### Front end
+
+- **The editor's autosave listens to specific fields.** Title and body save on `input`;
+  tags and the pin checkbox save on `change`. Tags used to save on `input`, and typing
+  "MySql" created the tags `M`, `My`, `MyS`, `MySq`. **Add a new field to the form and you
+  must wire it up too** — it will silently never save otherwise.
+- **Colours come from CSS custom properties** in `resources/css/app.css` — a `:root` block
+  and a `.dark` block. Views use semantic classes (`.card`, `.btn-primary`, `.input`,
+  `.side-link`); do not reintroduce hardcoded `slate-*` / `rose-*` utilities.
+- **Tailwind only scans source files for class names**, so utility strings built in
+  JavaScript get purged. Anything applied from JS (`.code-copy-btn`, `.is-copied`,
+  `.is-dragging`) is a real class defined in `app.css`.
+- **Anonymous Blade components must live in `resources/views/components/`.** `<x-icon>`
+  resolves to `components/icon.blade.php`; putting it in `partials/` throws
+  "Unable to locate a class or view for component".
+- **Theme and sidebar state are restored by an inline script in `<head>`**, before paint.
+  Move it later and the page visibly flashes white or jumps left on every load.
+- **Tailwind v4 compiles media queries to range syntax** — `@media (width>=1024px)`, not
+  `min-width`. Matters when grepping the built CSS.
 
 ## Commands
 
 ```sh
-php artisan serve          # app  (port 8000 was occupied during setup; 8010 works)
-npm run dev                # vite watch;  npm run build for a one-off
-php artisan test           # 35 Pest tests
-php artisan migrate:fresh  # rebuilds the FTS table and triggers too
+php artisan serve --port=8010   # port 8000 is usually occupied on this machine
+npm run dev                     # Vite watch;  npm run build for a one-off
+php artisan test                # 75 Pest tests
+php artisan migrate:fresh       # rebuilds the FTS table and triggers too
+./vendor/bin/pint               # format
 ```
 
-## Not built yet (v2)
+## Testing conventions
 
-`[[Wikilinks]]` + backlinks, code-block extraction with `lang:` filtered search, YAML front
-matter on import/export, Cmd+K palette. The schema leaves room: wikilinks need a `note_links`
-table, code blocks a `code_blocks` table, both populated from a `Note::saving()` hook.
+Feature tests only, one file per area (`AuthTest`, `NoteTest`, `ImportTest`, `ExportTest`,
+`SearchTest`, `TagTest`, `ReplaceTest`). They drive real HTTP routes rather than calling
+controllers directly, which is what makes them catch route ordering and validation bugs.
+Every area has a cross-user isolation test; keep that up.
+
+When fixing a bug, add the regression test in the matching file and say what the old
+behaviour was in a comment — several existing tests do this.
