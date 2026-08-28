@@ -2,6 +2,7 @@
 
 use App\Models\Note;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 
 beforeEach(function () {
     $this->user = User::factory()->create();
@@ -132,7 +133,7 @@ test('the preview endpoint highlights too', function () {
 
 test('imported notes get highlights rendered', function () {
     $this->post('/import', ['files' => [
-        \Illuminate\Http\UploadedFile::fake()->createWithContent('h.md', "# Imported\n\nA ==marked== word.\n"),
+        UploadedFile::fake()->createWithContent('h.md', "# Imported\n\nA ==marked== word.\n"),
     ]]);
 
     expect(Note::first()->body_html)->toContain('<mark>marked</mark>');

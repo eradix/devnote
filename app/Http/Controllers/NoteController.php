@@ -7,8 +7,8 @@ use App\Models\Tag;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class NoteController extends Controller
@@ -68,26 +68,33 @@ class NoteController extends Controller
             ->whereNull('notes.archived_at');
 
         if ($search !== '') {
-            // FTS5 has its own query syntax, so a bare apostrophe or asterisk from the
-            // search box is a syntax error rather than a search term. Quoting every
-            // word turns the input back into plain literal terms, ANDed together.
+            // Boolean-mode operators (+ - > < ( ) ~ * " @) are stripped out of each
+            // word, so a bare quote or asterisk from the search box just searches for
+            // that word literally instead of being a query-syntax error.
             $terms = preg_split('/\s+/', $search, -1, PREG_SPLIT_NO_EMPTY);
             $lastIndex = count($terms) - 1;
 
-            $escaped = [];
+            $clauses = [];
             foreach ($terms as $index => $term) {
-                $quoted = '"'.str_replace('"', '""', $term).'"';
+                $word = preg_replace('/[+\-><()~*"@]/', '', $term);
+
+                if ($word === '') {
+                    continue;
+                }
 
                 // The word being typed is matched as a prefix, so "prox" already finds
                 // "proxy_pass". Without this, live search shows "Nothing matched" on
                 // every keystroke until the word happens to be complete. Only the last
                 // term gets it: earlier words are finished and should match exactly.
-                $escaped[] = $index === $lastIndex ? $quoted.'*' : $quoted;
+                $clauses[] = '+'.$word.($index === $lastIndex ? '*' : '');
             }
 
-            $notes->join('notes_fts', 'notes_fts.rowid', '=', 'notes.id')
-                ->whereRaw('notes_fts MATCH ?', [implode(' ', $escaped)])
-                ->orderByRaw('bm25(notes_fts)');
+            if ($clauses !== []) {
+                $query = implode(' ', $clauses);
+
+                $notes->whereRaw('MATCH(notes.title, notes.body_md) AGAINST (? IN BOOLEAN MODE)', [$query])
+                    ->orderByRaw('MATCH(notes.title, notes.body_md) AGAINST (? IN BOOLEAN MODE) DESC', [$query]);
+            }
         } else {
             $notes->orderByDesc('notes.pinned')->orderByDesc('notes.updated_at');
         }

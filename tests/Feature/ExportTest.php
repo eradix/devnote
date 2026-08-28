@@ -12,7 +12,7 @@ beforeEach(function () {
 test('a note downloads as markdown with its title as a heading', function () {
     $note = Note::factory()->for($this->user)->create([
         'title' => 'Queue Notes',
-        'body_md' => "Use `retry_after`.",
+        'body_md' => 'Use `retry_after`.',
     ]);
 
     $response = $this->get(route('export.markdown', $note));

@@ -1,6 +1,6 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Tests\TestCase;
 
 /*
@@ -14,8 +14,16 @@ use Tests\TestCase;
 |
 */
 
+// DatabaseTruncation, not RefreshDatabase: SearchTest and ReplaceTest assert on
+// notes_fulltext, MySQL's InnoDB full-text index, and InnoDB only makes a row
+// visible to a MATCH ... AGAINST search once its transaction commits. RefreshDatabase
+// wraps every test in a transaction it rolls back, so a note inserted mid-test would
+// never be found by search -- and mixing the two strategies across files is worse:
+// DatabaseTruncation's commits would leak rows into whatever RefreshDatabase test
+// runs next, since nothing rolls them back. One strategy for the whole suite avoids
+// that, at the cost of a real TRUNCATE between tests instead of a fast rollback.
 pest()->extend(TestCase::class)
-    ->use(RefreshDatabase::class)
+    ->use(DatabaseTruncation::class)
     ->in('Feature');
 
 /*

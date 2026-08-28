@@ -25,15 +25,21 @@ is not.
 
 ## Stack
 
-Laravel 13.29 · SQLite · Blade + vanilla JS (no Livewire, no starter kit) · Tailwind v4 via
+Laravel 13.29 · MySQL 8 · Blade + vanilla JS (no Livewire, no starter kit) · Tailwind v4 via
 Vite · league/commonmark · barryvdh/laravel-dompdf 3.1 · Pest 5 · highlight.js from CDN
+
+PHP 8.4+ is a hard floor, not just what `composer.json` happens to say: Laravel 13 pulls in
+Symfony 8, which dropped PHP 8.3. Don't drop `composer.json`'s `"php"` constraint back to
+`^8.3` without also re-locking to older Symfony packages — it looks like tightening for no
+reason, but a `composer install` against an 8.3 runtime (an 8.3 Docker base image, an older
+CI matrix entry) fails outright otherwise.
 
 ## Layout
 
 | Path | What |
 |---|---|
 | `app/Http/Controllers/AuthController.php` | Hand-written login / register / logout, with rate limiting |
-| `app/Http/Controllers/NoteController.php` | CRUD, FTS5 search, tag sync, Markdown rendering and preview |
+| `app/Http/Controllers/NoteController.php` | CRUD, full-text search, tag sync, Markdown rendering and preview |
 | `app/Http/Controllers/NoteImportController.php` | `.md` upload → parse → notes; replace-in-place |
 | `app/Http/Controllers/NoteExportController.php` | `.md`, PDF, zip-all, download filenames |
 | `app/Http/Controllers/TagController.php` | Tag list, delete, bulk-remove unused |
@@ -44,7 +50,8 @@ Vite · league/commonmark · barryvdh/laravel-dompdf 3.1 · Pest 5 · highlight.
 | `resources/views/notes/pdf.blade.php` | dompdf-only view: plain CSS, no Tailwind, no flex/grid |
 | `resources/js/markdown-editor.js` | Toolbar behaviour, keyboard shortcuts, list continuation |
 | `resources/js/code-copy.js` | Language labels and copy buttons on code blocks |
-| `database/migrations/*_create_notes_fts_table.php` | FTS5 virtual table + sync triggers |
+| `database/migrations/*_add_fulltext_index_to_notes_table.php` | MySQL `FULLTEXT` index on `notes.title`/`notes.body_md` |
+| `docker-compose.yml` | App + MySQL for local/production use; sets the `innodb_ft_*` flags the index needs |
 
 ## Things that will bite you
 
@@ -61,15 +68,28 @@ Vite · league/commonmark · barryvdh/laravel-dompdf 3.1 · Pest 5 · highlight.
 
 ### Search
 
-- **FTS5 sync is done by three SQL triggers**, not by Eloquent. The `AFTER DELETE` and
-  `AFTER UPDATE` triggers must insert a `'delete'` command row before reinserting, or the
-  index silently rots. See the migration's comments.
-- **Search input must be escaped for FTS5** — each word is wrapped in double quotes in
-  `NoteController@index`. Without it a stray `"`, `*` or `NEAR(` from the search box is a
-  SQL syntax error, not a search.
-- **The last search term gets a `*` prefix operator**, so live search finds something
-  while you are still typing the word. Earlier terms stay exact. Remove it and typing
-  "prox" reports "Nothing matched" until the word happens to be complete.
+- **Search is a MySQL `FULLTEXT` index on `notes.title`/`notes.body_md`**, queried with
+  `MATCH ... AGAINST (... IN BOOLEAN MODE)` in `NoteController@index`. InnoDB maintains it
+  automatically on insert/update/delete — there is no separate shadow table or triggers to
+  keep in sync, unlike the SQLite FTS5 setup this replaced.
+- **Boolean-mode operators (`+ - > < ( ) ~ * " @`) are stripped from each search word**
+  before the query is built. Without that, a stray `"`, `*` or `(` from the search box is a
+  query-syntax error, not a search.
+- **The last search term gets a `+word*` prefix clause**, so live search finds something
+  while you are still typing the word. Earlier terms are `+word` (required, exact). Remove
+  the trailing `*` and typing "prox" reports "Nothing matched" until the word happens to be
+  complete.
+- **`innodb_ft_min_token_size` must be `1` and `innodb_ft_enable_stopword` must be `0`** on
+  the MySQL server, set *before* the `notes_fulltext` index is created (`docker-compose.yml`
+  and CI both pass these as server startup flags). The default `min_token_size` of 3 means a
+  1-2 character prefix search — exactly what live search sends on the first couple of
+  keystrokes — silently matches nothing. Changing either setting after the index already
+  exists needs the index rebuilt (`OPTIMIZE TABLE notes` or drop/recreate the migration) to
+  take effect on already-indexed rows.
+- **InnoDB full-text search only sees committed rows.** A row inserted earlier in an
+  open, uncommitted transaction will not turn up in a `MATCH ... AGAINST` run against that
+  same transaction. This is why the whole Pest suite uses `DatabaseTruncation`, not
+  `RefreshDatabase` — see Testing conventions below.
 - **`?partial=1` on the notes index returns just the list fragment** (`notes/_list`), which
   is what live search swaps in. Anything you add *outside* that partial will not update as
   the user types.
@@ -133,10 +153,11 @@ Vite · league/commonmark · barryvdh/laravel-dompdf 3.1 · Pest 5 · highlight.
 ```sh
 php artisan serve --port=8010   # port 8000 is usually occupied on this machine
 npm run dev                     # Vite watch;  npm run build for a one-off
-php artisan test                # 85 Pest feature tests
+php artisan test                # 85 Pest feature tests -- needs a running MySQL, see below
 npm run test:js                 # 9 jsdom tests for the find-in-note DOM logic
-php artisan migrate:fresh       # rebuilds the FTS table and triggers too
+php artisan migrate:fresh       # rebuilds the schema, notes_fulltext index included
 ./vendor/bin/pint               # format
+docker compose up --build       # app + MySQL, see README's Docker section
 ```
 
 ## Testing conventions
@@ -145,6 +166,16 @@ Feature tests only, one file per area (`AuthTest`, `NoteTest`, `ImportTest`, `Ex
 `SearchTest`, `TagTest`, `ReplaceTest`). They drive real HTTP routes rather than calling
 controllers directly, which is what makes them catch route ordering and validation bugs.
 Every area has a cross-user isolation test; keep that up.
+
+**The whole suite runs against a real MySQL, via `DatabaseTruncation` (`tests/Pest.php`),
+not the faster `RefreshDatabase`.** `phpunit.xml` points at `devnotes_testing` on
+`127.0.0.1:3306` — start one with `docker compose up db` or point those `DB_*` values at any
+MySQL you have running. This is not a style preference: `RefreshDatabase` wraps each test in
+a transaction it rolls back, and InnoDB full-text search never sees a row inserted in a
+transaction that hasn't committed, so every `SearchTest` assertion would fail. Mixing the two
+traits across files doesn't work either — `DatabaseTruncation` commits for real, so its rows
+leak into whatever `RefreshDatabase` test happens to run next, since nothing rolls them back.
+One strategy for the whole suite is what avoids that.
 
 When fixing a bug, add the regression test in the matching file and say what the old
 behaviour was in a comment — several existing tests do this.

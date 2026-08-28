@@ -25,10 +25,3 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
-
-# The SQLite file is your actual notes: personal content, and a binary that changes on
-# every save. Keep it out of history. Back it up by copying the file, not by committing it.
-/database/*.sqlite
-/database/*.sqlite-journal
-/database/*.sqlite-shm
-/database/*.sqlite-wal

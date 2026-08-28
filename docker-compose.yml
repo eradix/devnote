@@ -1,0 +1,38 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8010:8000"
+    env_file:
+      - .env
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.4
+    # Must match innodb_ft_min_token_size / innodb_ft_enable_stopword when the
+    # notes_fulltext index is created (see the 2026_08_26_164707 migration) -- both
+    # only take effect for indexes built after the server starts with them set, and
+    # changing them later needs the index rebuilt. Without min-token-size=1, a
+    # 1-2 character prefix search (what live search sends on the first couple of
+    # keystrokes) would silently match nothing.
+    command: --innodb-ft-min-token-size=1 --innodb-ft-enable-stopword=0
+    environment:
+      MYSQL_DATABASE: ${DB_DATABASE:-devnotes}
+      MYSQL_USER: ${DB_USERNAME:-devnotes}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-devnotes}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - devnotes-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  devnotes-db:

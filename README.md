@@ -5,7 +5,7 @@ treated as real content, full-text search that reaches into them, and — the pa
 apps get wrong — notes that come **in** from `.md` files and go **out** as `.md` or PDF, so
 your archive is never trapped inside the app.
 
-Laravel 13 · SQLite · Blade + vanilla JS · Tailwind v4
+Laravel 13 · MySQL · Blade + vanilla JS · Tailwind v4
 
 ---
 
@@ -47,7 +47,8 @@ Laravel 13 · SQLite · Blade + vanilla JS · Tailwind v4
 
 ## Requirements
 
-PHP 8.3+ with `pdo_sqlite`, `mbstring`, `gd`, `zip` and `fileinfo` · Composer 2 · Node 20+
+PHP 8.4+ with `pdo_mysql`, `mbstring`, `gd`, `zip` and `fileinfo` · Composer 2 · Node 20+ ·
+MySQL 8+ (a local server, or `docker compose up db`)
 
 ## Setup
 
@@ -57,8 +58,23 @@ npm install
 
 cp .env.example .env
 php artisan key:generate
+```
 
-touch database/database.sqlite
+Point the `DB_*` values in `.env` at a running MySQL — the defaults match
+`docker compose up db` (database `devnotes`, user/password `devnotes`/`devnotes` on
+`127.0.0.1:3306`). Search depends on two server settings that only take effect for indexes
+created after they're set, so they need to be in place *before* the first migration:
+
+```sh
+mysql -e "SET GLOBAL innodb_ft_min_token_size = 1;"       # needs a restart to actually apply
+mysql -e "SET GLOBAL innodb_ft_enable_stopword = 0;"
+```
+
+`innodb_ft_min_token_size` isn't dynamically settable — it has to be a server startup flag
+(`--innodb-ft-min-token-size=1`) or a line in `my.cnf`, then the server restarted, before
+`php artisan migrate` runs. `docker compose up db` already does this for you.
+
+```sh
 php artisan migrate
 
 npm run build
@@ -70,21 +86,46 @@ Then open http://127.0.0.1:8000 and register an account. There is no seeded user
 For development with hot reloading, run `npm run dev` alongside `php artisan serve` instead
 of `npm run build`.
 
+## Running with Docker
+
+```sh
+cp .env.example .env
+php artisan key:generate --show   # paste the output into APP_KEY in .env
+
+docker compose up --build
+```
+
+Then open http://127.0.0.1:8010. `docker-compose.yml` runs a MySQL alongside the app with
+the `innodb_ft_*` flags search needs already set, and keeps its data in the `devnotes-db`
+named volume, so it survives `docker compose down` (but not `docker compose down -v`). The
+app container runs migrations on every start. Config comes from `.env` via `env_file` — the
+container never bakes in or regenerates its own `APP_KEY`, so restarts don't invalidate
+existing sessions.
+
+## CI
+
+GitHub Actions (`.github/workflows/ci.yml`) runs the Pest suite, the jsdom tests, Pint, and
+a Docker build check on every push and pull request against `main`.
+
 ## Commands
 
 ```sh
 php artisan serve          # the app
 npm run dev                # Vite in watch mode  (npm run build for a one-off)
-php artisan test           # 85 Pest feature tests
+php artisan test           # 85 Pest feature tests -- needs a running MySQL, see Requirements
 npm run test:js            # 9 jsdom tests
-php artisan migrate:fresh  # rebuild the schema, FTS table and triggers included
+php artisan migrate:fresh  # rebuild the schema, notes_fulltext index included
 ./vendor/bin/pint          # format
 ```
 
 ## Your data
 
-Everything lives in `database/database.sqlite` — one file. Back it up by copying it. It is
-git-ignored on purpose: it is your personal notes and a binary that changes on every save.
+Everything lives in MySQL — the `devnotes-db` Docker volume if you're running via Compose,
+or wherever your own server points. Back it up with `mysqldump`:
+
+```sh
+mysqldump -u devnotes -p devnotes > backup.sql
+```
 
 If you ever want out, **Export all** gives you a zip of plain Markdown files with no
 app-specific syntax in them.

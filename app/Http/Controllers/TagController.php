@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Tag;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class TagController extends Controller
@@ -22,9 +23,8 @@ class TagController extends Controller
     /**
      * Deletes the tag itself, not just its use on a note.
      *
-     * Rows in note_tag go with it via the cascade on the pivot's foreign key -- SQLite
-     * only honours that with PRAGMA foreign_keys on, which Laravel sets for every
-     * connection. The notes themselves are untouched.
+     * Rows in note_tag go with it via the cascade on the pivot's foreign key, which
+     * InnoDB enforces natively. The notes themselves are untouched.
      */
     public function destroy(Request $request, Tag $tag): RedirectResponse
     {
@@ -53,7 +53,7 @@ class TagController extends Controller
 
         return redirect()->route('tags.index')->with(
             'status',
-            $count === 0 ? 'There were no unused tags.' : "Removed {$count} unused ".\Illuminate\Support\Str::plural('tag', $count).'.'
+            $count === 0 ? 'There were no unused tags.' : "Removed {$count} unused ".Str::plural('tag', $count).'.'
         );
     }
 }

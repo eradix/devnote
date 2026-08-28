@@ -1,0 +1,134 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  php-tests:
+    name: PHP tests (Pest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # A plain `docker run` step rather than a `services:` block: GitHub Actions'
+      # services can't pass extra command-line flags to the container, and
+      # notes_fulltext (see the fulltext-index migration) needs
+      # innodb_ft_min_token_size=1 set before the index is created, or a 1-2
+      # character prefix search -- what live search sends on the first couple of
+      # keystrokes -- silently matches nothing.
+      - name: Start MySQL
+        run: |
+          docker run -d --name mysql -p 3306:3306 \
+            -e MYSQL_DATABASE=devnotes_testing \
+            -e MYSQL_USER=devnotes \
+            -e MYSQL_PASSWORD=devnotes \
+            -e MYSQL_ROOT_PASSWORD=root \
+            mysql:8.4 --innodb-ft-min-token-size=1 --innodb-ft-enable-stopword=0
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_mysql, mbstring, gd, zip, fileinfo
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Configure environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Build front-end assets
+        run: npm run build
+
+      - name: Wait for MySQL
+        run: |
+          for i in $(seq 1 30); do
+            docker exec mysql mysqladmin ping -uroot -proot --silent && exit 0
+            sleep 2
+          done
+          echo "MySQL did not become ready in time" >&2
+          exit 1
+
+      - name: Run Pest tests
+        run: php artisan test
+
+  js-tests:
+    name: JS tests (find-in-note)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Run JS tests
+        run: npm run test:js
+
+  lint:
+    name: Pint (style check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          coverage: none
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Run Pint
+        run: ./vendor/bin/pint --test
+
+  docker:
+    name: Docker image build
+    runs-on: ubuntu-latest
+    needs: [php-tests, js-tests]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: devnotes:ci
